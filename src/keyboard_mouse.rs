@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 use num_enum::TryFromPrimitive;
 
 #[repr(u8)]
@@ -40,15 +41,25 @@ pub enum Key {
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Modifiers {
-    LCTRL = 0x01,
-    LSHIFT = 0x02,
-    LALT = 0x04,
-    LGUI = 0x08, // Win / Cmd
-    RCTRL = 0x10,
-    RSHIFT = 0x20,
-    RALT = 0x40,
-    RGUI = 0x80
+    LCTRL = 0x01, //0b 00000001
+    LSHIFT = 0x02,//0b 00000010
+    LALT = 0x04,  //0b 00000100
+    LGUI = 0x08,  //0b 00001000
+    RCTRL = 0x10, //0b 00010000
+    RSHIFT = 0x20,//0b 00100000
+    RALT = 0x40,  //0b 01000000
+    RGUI = 0x80   //0b 10000000
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MouseButton {
+    LEFT =    0x01,
+    RIGHT =   0x02,
+    MIDDLE =  0x04,
+    BACK =    0x10,
+    FORWARD = 0x20
+}
+
 
 pub struct Keystroke {
     pub modifiers: Vec<Modifiers>,
@@ -68,16 +79,21 @@ impl Keystroke {
             Ok(num) => num,
             Err(_e) => return None
         };
+
         Some(Keystroke {
             modifiers: if shift { vec![Modifiers::LSHIFT] } else { vec![] },
             key,
         })
     }
 
-    pub fn encode(&self) -> &[u8] {
-        //TODO
-        return None;
+    pub fn encode(&self) -> [u8; 8] {
+        let mods = self.modifiers.iter().fold(0u8, |acc, m| acc | *m as u8);
+        [mods, 0x00, self.key as u8, 0, 0, 0, 0, 0]
     }
+}
+
+pub fn encode_mousebuttons(mousebuttons: Vec<MouseButton>)  -> u8{
+    mousebuttons.iter().fold(0u8, |acc, m| acc | *m as u8)
 }
 
 /// Returns (needs_shift, keycode) for a char on a US QWERTY layout.

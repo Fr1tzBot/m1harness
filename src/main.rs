@@ -1,5 +1,5 @@
 mod hid;
-mod keyboard;
+mod keyboard_mouse;
 mod logging;
 mod power;
 mod ssh;
