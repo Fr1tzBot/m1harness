@@ -4,7 +4,7 @@
 #define STEPS_PER_REVOLUTION 2048
 #define PRESSED_POSITION -1100
 #define HOME_POSITION -800
-#define READ_POSITION -1070
+#define SCAN_POSITION -1070
 #define ZERO_SPEED 2
 #define ZERO_STEPS 6
 #define DEFAULT_SPEED 1
@@ -45,3 +45,18 @@ void move(int pos, int speed) {
 }
 
 void move(int pos) { move(pos, DEFAULT_SPEED); }
+void release() { move(HOME_POSITION); }
+
+void press() { move(PRESSED_POSITION); }
+void press(int hold_ms) {
+  press();
+  delay(hold_ms);
+  release();
+}
+
+void scan() { move(SCAN_POSITION); }
+void scan(int hold_ms) {
+  scan();
+  delay(hold_ms);
+  release();
+}
