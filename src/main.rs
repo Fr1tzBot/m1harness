@@ -1,12 +1,12 @@
-mod hid;
-mod keyboard_mouse;
+mod hid_controller;
+mod util;
 mod logging;
-mod power;
+mod actuator_controller;
 mod ssh;
 mod serial;
 
-use crate::hid::HidController;
+use crate::serial::SerialController;
 
 fn main() {
-    let hid_controller = HidController::new();
+    let serial_controller = SerialController::new().expect("Failed to initialize Serial Controller");
 }
