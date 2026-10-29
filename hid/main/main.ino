@@ -4,6 +4,7 @@
 // Forwarding between frames keeps the hardware-UART interrupts from disturbing
 // SoftwareSerial reception. LED 13 flashes for every good frame.
 #include <SoftwareSerial.h>
+#include "actuator.h"
 
 const long LINK_BAUD = 38400;            // PC -> Uno. Must match the PC side.
 SoftwareSerial link(2, 3, true);        // RX=2, inverted (RS-232 polarity)
@@ -18,6 +19,7 @@ void setup() {
   pinMode(LED_BUILTIN, OUTPUT);
   Serial.begin(115200);                 // to the 16U2 (matches UART_BAUD in firmware)
   link.begin(LINK_BAUD);
+  zero();
 }
 
 void handle(uint8_t b) {

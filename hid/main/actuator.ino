@@ -1,0 +1,47 @@
+#include <Stepper.h>
+
+// Motor Constants
+#define STEPS_PER_REVOLUTION 2048
+#define PRESSED_POSITION -1100
+#define HOME_POSITION -800
+#define READ_POSITION -1070
+#define ZERO_SPEED 2
+#define ZERO_STEPS 6
+#define DEFAULT_SPEED 1
+
+//Pin map
+#define ZERO_SWITCH_PIN 12
+#define IN1_PIN 8
+#define IN2_PIN 10
+#define IN3_PIN 9
+#define IN4_PIN 11
+
+//Global Variables
+int position = 0;
+
+
+// Pins entered in sequence IN1-IN3-IN2-IN4 for proper step sequence
+Stepper stepper = Stepper(
+    STEPS_PER_REVOLUTION,
+    IN1_PIN,
+    IN2_PIN,
+    IN3_PIN,
+    IN4_PIN
+);
+
+void zero() {
+    pinMode(ZERO_SWITCH_PIN, INPUT);
+    stepper.setSpeed(ZERO_SPEED);
+    while (!digitalRead(ZERO_SWITCH_PIN))
+        stepper.step(ZERO_STEPS);
+    position = 0;
+    Serial.println("Zeroed.");
+}
+
+void move(int pos, int speed) {
+    stepper.setSpeed(speed);
+    stepper.step(pos-position);
+    position = pos;
+}
+
+void move(int pos) { move(pos, DEFAULT_SPEED); }
