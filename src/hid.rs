@@ -1,71 +1,59 @@
 #![allow(dead_code)]
 use std::thread::sleep;
 use std::time::Duration;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::io::{Error, ErrorKind, Result};
-use serialport::SerialPort;
 
 use crate::keyboard_mouse::{Keystroke, MouseButton, encode_mousebuttons};
+use crate::serial::{SerialController, SerialType};
 
-const SYNC: u8 = 0xAA; //RS232 Sync frame
-const KEY: u8 = 0x01; //KEY Type
-const MOUSE: u8 = 0x02; //MOUSE Type
-const SHIFT: u8 = 0x02; //Shift Key
-const BAUD: u32  = 38400; //Matches Arduino Code
-const SERIAL_PORT: &str = "/dev/ttyS0";
-static DELAY_MS: AtomicU64 = AtomicU64::new(12); // the 328P SoftwareSerial needs pacing
 
-struct HidController {
-    serial_port: Box<dyn SerialPort>
+pub struct HidController {
+    serial_controller: SerialController
 }
 
 impl HidController {
-    fn new(&self) -> serialport::Result<Self> {
-        let serial_port = serialport::new(SERIAL_PORT, BAUD)
-        .data_bits(serialport::DataBits::Eight)
-        .parity(serialport::Parity::None) //Simple parity because we have to decode it ourselves
-        .stop_bits(serialport::StopBits::One)
-        .flow_control(serialport::FlowControl::None)
-        .timeout(Duration::from_millis(100))
-        .open()?;
-        Ok(Self { serial_port })
+    pub fn new() ->  Result<Self> {
+        let serial_controller = match SerialController::new(){
+            Ok(s) => s,
+            Err(e) => return Err(Error::from(e))
+        };
+        Ok(Self { serial_controller })
     }
 
-    //Collection of HID control components
-    fn press_key(&mut self, keystroke: Keystroke, duration_ms: u64) -> Result<()> {
-        self.send(KEY, &keystroke.encode())?; // key down
+    ///Press a given key and hold for the specified time before releasing
+    pub fn press_key(&mut self, keystroke: Keystroke, duration_ms: u64) -> Result<()> {
+        self.serial_controller.send(SerialType::KEYBOARD, &keystroke.encode())?; // key down
         sleep(Duration::from_millis(duration_ms));
-        self.send(KEY, &[0; 8])?;
+        self.serial_controller.send(SerialType::MOUSE, &[0; 8])?;
         Ok(())
     }
 
     ///Tap a given key as fast as we can with the given DELAY_MS
-    fn tap_key(&mut self, keystroke: Keystroke) -> Result<()> {
-        self.send(KEY, &keystroke.encode())?;
-        self.send(KEY, &[0; 8])?;
+    pub fn tap_key(&mut self, keystroke: Keystroke) -> Result<()> {
+        self.press_key(keystroke, 0)?;
         Ok(())
     }
 
-    fn type_text(&mut self, text: &str) -> Result<()> {
+    pub fn type_text(&mut self, text: &str) -> Result<()> {
         for c in text.chars() {
             self.tap_key(
                 match Keystroke::from_char(c) {
                 Some(k) => k,
-                None => return Err(Error::new(ErrorKind::InvalidData, ""))
+                None => return Err(Error::new(ErrorKind::InvalidData, format!("Invalid Character {c}.")))
             })?;
         }
         Ok(())
     }
 
-    fn mouse_move_relative(&mut self, dx: i8, dy: i8, dscroll: i8, buttons: Vec<MouseButton>) -> Result<()>{
-        self.send(MOUSE, &[encode_mousebuttons(buttons), dx as u8, dy as u8, dscroll as u8])
+    pub fn mouse_move_relative(&mut self, dx: i8, dy: i8, dscroll: i8, buttons: Vec<MouseButton>) -> Result<()>{
+        self.serial_controller.send(SerialType::MOUSE, &[encode_mousebuttons(buttons), dx as u8, dy as u8, dscroll as u8])
     }
 
     ///Unknown functionality absolute movement
     fn mouse_move_absolute(&mut self, x: u16, y: u16, dscroll: i8, buttons: Vec<MouseButton>) ->  Result<()> {
         let [xl, xh] = x.to_le_bytes();
         let [yl, yh] = y.to_le_bytes();
-        self.send(MOUSE, &[encode_mousebuttons(buttons), xl, xh, yl, yh, dscroll as u8])
+        self.serial_controller.send(SerialType::MOUSE, &[encode_mousebuttons(buttons), xl, xh, yl, yh, dscroll as u8])
     }
 
 
@@ -106,21 +94,6 @@ impl HidController {
     }
 
 
-    ///Send a single serial packet
-    fn send(&mut self, kind: u8, payload: &[u8]) -> Result<()> {
-        let chk = payload.iter().fold(kind, |a, b| a ^ b); //Rustic checksum calculation
-        let mut frame = vec![SYNC, kind]; //Generate our packet with the SYNC and TYPE bytes set
-
-        frame.extend_from_slice(payload); //Add data bytes
-        frame.push(chk); //Finally add checksum byte
-
-        self.serial_port.as_mut().write_all(&frame)?; //Write the fully formed packet to the given port
-        self.serial_port.flush()?;
-
-        //Delay a bit
-        sleep(Duration::from_millis(DELAY_MS.load(Ordering::Relaxed)));
-        Ok(())
-    }
 }
 
 ///Linear interpolation Util for mouse drag
