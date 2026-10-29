@@ -55,21 +55,33 @@ static void handle(uint8_t b) {
     //Special Case for TYPE data on byte 2.
     //Notice this checks with the updated pos instead of the actual position
     if (pos == 2) {
-        //Type 0x01 is an 11-byte packet with bytes:
+        //Type 0x01 - Keyboard is an 11-byte packet with bytes:
         //0 - Sync
-        //1 - Type
-        //2-9 - Data
-        //10 - Checksum
-        if (b == 0x01) {
+        //1 - Blank
+        //2 - Type
+        //3-10 - Data (HID encoded)
+        //11 - Checksum
+        if (b == 0x01) { //Keyboard Packet
             packet_size = 11;
         }
-        //Type 0x02 is a 7-byte packet with bytes:
+        //Type 0x02 - Mouse is a 7-byte packet with bytes:
         //0 - Sync
-        //1 - Type
-        //2-5 - Data
-        //6 - Checksum
+        //1 - Blank
+        //2 - Type
+        //3-6 - Data (HID Encoded)
+        //7 - Checksum
         else if (b == 0x02) {
             packet_size = 7;
+        }
+        //Type 0x04 - Actuator is a 4-byte packet with bytes:
+        //0 - Sync
+        //1 - Blank
+        //2 - Type
+        //3 - Action (Zero, Press, Release, Scan)
+        //4 - Duration as a u8
+        //5 - Checksum
+        else if (b == 0x04) {
+            packet_size = 5;
         }
 
         //Reset on invalid TYPE
@@ -89,8 +101,16 @@ static void handle(uint8_t b) {
 
         //Ceck if our calculated checksum matches the one we recieved
         if (chk == buf[packet_size - 1]) {
-            //Write data to USB
-            Serial.write(buf, packet_size);
+            switch (buf[2]) {
+              case 0x01:
+              case 0x02:
+                  //Write data to USB
+                  Serial.write(buf, packet_size);
+                  break;
+              case 0x04:
+                  decode_serial(buf);
+                  break;
+            }
 
             //Toggle LED off to guarantee some blinking when data is being sent
             digitalWrite(LED_BUILTIN, HIGH);
@@ -118,3 +138,4 @@ void serial_loop() {
         ledOffAt = 0;
     }
 }
+

@@ -23,12 +23,12 @@ bool has_zeroed = false;
 
 // Pins entered in sequence IN1-IN3-IN2-IN4 for proper step sequence
 Stepper stepper = Stepper(
-    STEPS_PER_REVOLUTION,
-    IN1_PIN,
-    IN2_PIN,
-    IN3_PIN,
-    IN4_PIN
-);
+        STEPS_PER_REVOLUTION,
+        IN1_PIN,
+        IN2_PIN,
+        IN3_PIN,
+        IN4_PIN
+        );
 
 void zero_stepper() {
     pinMode(ZERO_SWITCH_PIN, INPUT);
@@ -52,14 +52,34 @@ void release() { move(HOME_POSITION); }
 
 void press() { move(PRESSED_POSITION); }
 void press(int hold_ms) {
-  press();
-  delay(hold_ms);
-  release();
+    press();
+    delay(hold_ms);
+    release();
 }
 
 void scan() { move(SCAN_POSITION); }
 void scan(int hold_ms) {
-  scan();
-  delay(hold_ms);
-  release();
+    scan();
+    delay(hold_ms);
+    release();
+}
+
+//This can hang indefinitely, need some kind of scheduling
+void decode_serial(uint8_t buf[11]) {
+    uint8_t action = buf[3];
+    uint8_t duration_ms = buf[4];
+    switch (action) {
+        case 0x01:
+            zero_stepper();
+            break;
+        case 0x02:
+            press(duration_ms);
+            break;
+        case 0x03:
+            release();
+            break;
+        case 0x04:
+            scan(duration_ms);
+            break;
+    }
 }
