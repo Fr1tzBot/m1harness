@@ -18,6 +18,7 @@
 
 //Global Variables
 int position = 0;
+bool has_zeroed = false;
 
 
 // Pins entered in sequence IN1-IN3-IN2-IN4 for proper step sequence
@@ -29,22 +30,24 @@ Stepper stepper = Stepper(
     IN4_PIN
 );
 
-void zero() {
+void zero_stepper() {
     pinMode(ZERO_SWITCH_PIN, INPUT);
     stepper.setSpeed(ZERO_SPEED);
     while (!digitalRead(ZERO_SWITCH_PIN))
         stepper.step(ZERO_STEPS);
     position = 0;
+    has_zeroed = true;
     Serial.println("Zeroed.");
 }
 
-void move(int pos, int speed) {
+static void move(int pos, int speed) {
+    if (!has_zeroed) zero_stepper();
     stepper.setSpeed(speed);
     stepper.step(pos-position);
     position = pos;
 }
 
-void move(int pos) { move(pos, DEFAULT_SPEED); }
+static void move(int pos) { move(pos, DEFAULT_SPEED); }
 void release() { move(HOME_POSITION); }
 
 void press() { move(PRESSED_POSITION); }
