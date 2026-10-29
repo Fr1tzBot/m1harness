@@ -8,13 +8,13 @@ use std::thread::sleep;
 const BAUD: u32  = 38400; //Matches Arduino Code
 const SERIAL_PORT: &str = "/dev/ttyS0";
 const SYNC: u8 = 0xAA; //RS232 Sync frame
-const SHIFT: u8 = 0x02; //Shift Key
 static DELAY_MS: AtomicU64 = AtomicU64::new(12); // the 328P SoftwareSerial needs pacing
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SerialType {
     KEYBOARD = 0x01,
-    MOUSE = 0x02
+    MOUSE = 0x02,
+    Actuator = 0x04
 }
 
 pub struct SerialController {
