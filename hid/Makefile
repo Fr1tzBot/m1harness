@@ -21,6 +21,6 @@ deploy: clean build
 	doas dfu-programmer $(chipset) reset
 monitor:
 	arduino-cli monitor -p $(tty_port) -c baudrate=$(baud)
-
-
+setup:
+	arduino-cli config init
 
