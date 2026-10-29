@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //Collection of logging components
 fn new_session() -> i32 {
     //TODO Implement

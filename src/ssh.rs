@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //Collection of ssh-controlling functions
 
 enum Host {
