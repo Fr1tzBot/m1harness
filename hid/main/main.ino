@@ -7,17 +7,28 @@
 #include "actuator.h"
 
 #define UART_BAUD 115200 //Matches Firmare
-const long LINK_BAUD = 38400;            // PC -> Uno. Must match the PC side.
-SoftwareSerial link(2, 3, true);        // RX=2, inverted (RS-232 polarity)
+#define RX_PIN 2
+#define TX_PIN 3
+#define RS232_INVERT true
+#define BIT_STALL_TIMEOUT 50
+#define LED_BLINK_MS 30
+const long LINK_BAUD = 38400; //Baud for the RS-232 connection, matches rust code
 
-uint8_t buf[11];                        // AA TYPE PAYLOAD... CHK (max 8-byte payload)
-uint8_t pos = 0, total = 0;
-unsigned long lastByte = 0, ledOffAt = 0;
+SoftwareSerial link(RX_PIN, TX_PIN, RS232_INVERT);
+
+uint8_t buf[11]; //Array of 11 Bytes
+uint8_t pos = 0; //Counter for which byte in the current packet we are on
+uint8_t packet_size = 0; //Number of bytes in the current packet, wastes a byte for easier indexing
+
+//Timestamps
+unsigned long lastByte = 0;
+unsigned long ledOffAt = 0;
 
 void reset() {
-    pos = total = 0;
+    pos = packet_size = 0;
 }
 
+//Setup pins and zero motor
 void setup() {
     pinMode(LED_BUILTIN, OUTPUT);
     Serial.begin(UART_BAUD);
@@ -25,51 +36,86 @@ void setup() {
     zero();
 }
 
+//Parse a single byte of recieved data
+//This function does wayyy too much IMO
 void handle(uint8_t b) {
+    //Special case for fresh byte
     if (pos == 0) {
-        if (b == 0xAA)
-            buf[pos++] = b;
-        return;
+        //Detect 0b01010101010101
+        if (b == 0xAA) {
+            pos += 1; //Move to the next byte
+            buf[pos] = b; //Shove er in the buffer
+        }
+
+        return; //No further parsing for byte 1
     }
 
-    buf[pos++] = b;
+    //Load byte into buffer
+    pos += 1;
+    buf[pos] = b;
 
-    if (pos == 2) {                        // TYPE byte
-        if (b == 0x01)
-            total = 11;           // sync + type + 8 + chk
-        else if (b == 0x02)
-            total = 7;       // sync + type + 4 + chk
+    //Special Case for TYPE data on byte 2.
+    //Notice this checks with the updated pos instead of the actual position
+    if (pos == 2) {
+        //Type 0x01 is an 11-byte packet with bytes:
+        //0 - Sync
+        //1 - Type
+        //2-9 - Data
+        //10 - Checksum
+        if (b == 0x01) {
+            packet_size = 11;
+        }
+        //Type 0x02 is a 7-byte packet with bytes:
+        //0 - Sync
+        //1 - Type
+        //2-5 - Data
+        //6 - Checksum
+        else if (b == 0x02) {
+            packet_size = 7;
+        }
+
+        //Reset on invalid TYPE
         else reset();
 
         return;
     }
 
-    if (pos == total) {
+    //Final Special case for checksum byte
+    if (pos == packet_size) {
         uint8_t chk = 0;
 
-        for (uint8_t i = 1; i < total - 1; i++)
+        //Bitwise OR the non-checksum bytes together
+        for (uint8_t i = 1; i < packet_size - 1; i++) {
             chk ^= buf[i];
+        }
 
-        if (chk == buf[total - 1]) {
-            Serial.write(buf, total);          // good frame: forward in one burst
+        //Ceck if our calculated checksum matches the one we recieved
+        if (chk == buf[packet_size - 1]) {
+            //Write data to USB
+            Serial.write(buf, packet_size);
+
+            //Toggle LED off to guarantee some blinking when data is being sent
             digitalWrite(LED_BUILTIN, HIGH);
-            ledOffAt = millis() + 30;
+            ledOffAt = millis() + LED_BLINK_MS;
         }
         reset();
     }
 }
 
 void loop() {
-    while (link.available()) {
+    //Loop through all recieved, buffered bytes
+    while (link.available() > 0) {
         handle(link.read());
-        lastByte = millis();
+        lastByte = millis(); //Store the timestamp of this byte
     }
 
-    if (pos && millis() - lastByte > 50) {
-        reset();     // stalled frame: resync
+    //Stall mid-byte detection
+    if (pos > 0 && millis() - lastByte > BIT_STALL_TIMEOUT) {
+        reset();
     }
 
-    if (ledOffAt && (long)(millis() - ledOffAt) > 0) {
+    //Toggle led Off whenever we are between byte reads
+    if (ledOffAt > 0 && (long)(millis() - ledOffAt) > 0) {
         digitalWrite(LED_BUILTIN, LOW);
         ledOffAt = 0;
     }
