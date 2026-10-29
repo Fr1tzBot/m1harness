@@ -9,10 +9,12 @@ pkgs.mkShell {
         unzip
         bacon
         cargo
+        pkg-config
         rustc
         rustfmt
         clippy
         rust-analyzer
+        udev
     ];
 
 # Lets rust-analyzer find the standard library source

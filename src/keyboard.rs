@@ -1,0 +1,114 @@
+use num_enum::TryFromPrimitive;
+
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, TryFromPrimitive)]
+pub enum Key {
+    Enter = 0x28,
+    Escape = 0x29,
+    Backspace = 0x2A,
+    Tab = 0x2B,
+    Space = 0x2C,
+    CapsLock = 0x39,
+
+    F1 = 0x3A, F2 = 0x3B, F3 = 0x3C, F4 = 0x3D,
+    F5 = 0x3E, F6 = 0x3F, F7 = 0x40, F8 = 0x41,
+    F9 = 0x42, F10 = 0x43, F11 = 0x44, F12 = 0x45,
+
+    PrintScreen = 0x46,
+    ScrollLock = 0x47,
+    Pause = 0x48,
+    Insert = 0x49,
+    Home = 0x4A,
+    PageUp = 0x4B,
+    Delete = 0x4C,
+    End = 0x4D,
+    PageDown = 0x4E,
+
+    Right = 0x4F,
+    Left = 0x50,
+    Down = 0x51,
+    Up = 0x52,
+
+    NumLock = 0x53,
+
+    // F13-F24 exist too
+    F13 = 0x68, F14 = 0x69, F15 = 0x6A, F16 = 0x6B,
+    F17 = 0x6C, F18 = 0x6D, F19 = 0x6E, F20 = 0x6F,
+    F21 = 0x70, F22 = 0x71, F23 = 0x72, F24 = 0x73,
+}
+
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Modifiers {
+    LCTRL = 0x01,
+    LSHIFT = 0x02,
+    LALT = 0x04,
+    LGUI = 0x08, // Win / Cmd
+    RCTRL = 0x10,
+    RSHIFT = 0x20,
+    RALT = 0x40,
+    RGUI = 0x80
+}
+
+pub struct Keystroke {
+    pub modifiers: Vec<Modifiers>,
+    pub key: Key
+}
+
+impl From<Key> for Keystroke {
+    fn from(value: Key) -> Self {
+        Keystroke { modifiers: vec![], key: value }
+    }
+}
+
+impl Keystroke {
+    pub fn from_char(c: char) -> Option<Self> {
+        let (shift, key) = char_to_hid(c)?;
+        let key = match Key::try_from(key) {
+            Ok(num) => num,
+            Err(_e) => return None
+        };
+        Some(Keystroke {
+            modifiers: if shift { vec![Modifiers::LSHIFT] } else { vec![] },
+            key,
+        })
+    }
+
+    pub fn encode(&self) -> &[u8] {
+        //TODO
+        return None;
+    }
+}
+
+/// Returns (needs_shift, keycode) for a char on a US QWERTY layout.
+pub fn char_to_hid(c: char) -> Option<(bool, u8)> {
+    let r = match c {
+        'a'..='z' => (false, 0x04 + (c as u8 - b'a')),
+        'A'..='Z' => (true, 0x04 + (c as u8 - b'A')),
+        '1'..='9' => (false, 0x1E + (c as u8 - b'1')),
+        '0' => (false, 0x27),
+
+        '!' => (true, 0x1E), '@' => (true, 0x1F), '#' => (true, 0x20),
+        '$' => (true, 0x21), '%' => (true, 0x22), '^' => (true, 0x23),
+        '&' => (true, 0x24), '*' => (true, 0x25), '(' => (true, 0x26),
+        ')' => (true, 0x27),
+
+        '\n' => (false, 0x28),
+        '\t' => (false, 0x2B),
+        ' '  => (false, 0x2C),
+
+        '-' => (false, 0x2D), '_' => (true, 0x2D),
+        '=' => (false, 0x2E), '+' => (true, 0x2E),
+        '[' => (false, 0x2F), '{' => (true, 0x2F),
+        ']' => (false, 0x30), '}' => (true, 0x30),
+        '\\' => (false, 0x31), '|' => (true, 0x31),
+        ';' => (false, 0x33), ':' => (true, 0x33),
+        '\'' => (false, 0x34), '"' => (true, 0x34),
+        '`' => (false, 0x35), '~' => (true, 0x35),
+        ',' => (false, 0x36), '<' => (true, 0x36),
+        '.' => (false, 0x37), '>' => (true, 0x37),
+        '/' => (false, 0x38), '?' => (true, 0x38),
+        _ => return None,
+    };
+    Some(r)
+}
