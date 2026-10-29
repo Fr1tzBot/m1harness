@@ -3,6 +3,7 @@
 pkgs.mkShell {
     packages = with pkgs; [
         arduino-cli
+        arduino-language-server
         dfu-programmer
         usbutils
         unzip
