@@ -1,7 +1,7 @@
 #![allow(dead_code)]
 
 use std::io::Result;
-use crate::serial::{SerialController, SerialType};
+use crate::serial_controller::{SerialController, SerialType};
 
 pub struct ActuatorController {
     pub serial_controller: SerialController

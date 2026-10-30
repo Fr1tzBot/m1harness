@@ -9,6 +9,7 @@ pkgs.mkShell {
         unzip
         bacon
         cargo
+        clang
         pkg-config
         rustc
         rustfmt
@@ -18,11 +19,22 @@ pkgs.mkShell {
     ];
 
 buildInputs = with pkgs; [
-    openssl
     libssh2
+    linuxHeaders
+    openssl
     zlib
+    libv4l
   ];
 
 # Lets rust-analyzer find the standard library source
     RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
+    LIBCLANG_PATH = "${pkgs.libclang.lib}/lib";
+
+  # bindgen needs to find the system headers (stdint.h, linux/videodev2.h, etc.)
+  BINDGEN_EXTRA_CLANG_ARGS = builtins.concatStringsSep " " [
+    "-I${pkgs.glibc.dev}/include"
+    "-I${pkgs.libv4l.dev}/include"
+    "-I${pkgs.linuxHeaders}/include"
+    "-I${pkgs.libclang.lib}/lib/clang/${pkgs.lib.versions.major pkgs.libclang.version}/include"
+  ];
 }
