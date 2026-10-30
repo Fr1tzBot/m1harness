@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 num_enum = "0.7.6"
 serialport = "4.10.1"
+ssh2 = "0.9.6"
 
 [lints.rust]
 unsafe_code = "forbid"

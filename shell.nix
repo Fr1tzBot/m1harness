@@ -17,6 +17,12 @@ pkgs.mkShell {
         udev
     ];
 
+buildInputs = with pkgs; [
+    openssl
+    libssh2
+    zlib
+  ];
+
 # Lets rust-analyzer find the standard library source
     RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
 }
