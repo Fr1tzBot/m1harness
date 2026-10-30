@@ -3,7 +3,7 @@ use std::thread::sleep;
 use std::time::Duration;
 use std::io::{Error, ErrorKind, Result};
 
-use crate::serial_controller::{SerialController, SerialType};
+use crate::serial::{SerialController, SerialType};
 use crate::util::math;
 use crate::util::hid::{Keystroke, MouseButton};
 use crate::util::hid;
