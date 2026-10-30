@@ -1,14 +1,9 @@
 #ifndef ACTUATOR_H
 #define ACTUATOR_H
 
-void zero_stepper();
+void decode_serial(uint8_t buf[11]);
 
-void release();
-
-void press();
-void press(int hold_ms);
-
-void scan();
-void scan(int hold_ms);
+void stepper_setup();
+void stepper_loop();
 
 #endif

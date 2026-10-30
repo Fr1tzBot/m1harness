@@ -4,10 +4,11 @@
 //Setup pins and zero motor
 void setup() {
     serial_setup();
-    zero_stepper();
+    stepper_setup();
 }
 
 
 void loop() {
   serial_loop();
+  stepper_loop();
 }
