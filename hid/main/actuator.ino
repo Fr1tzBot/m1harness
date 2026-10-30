@@ -1,14 +1,6 @@
 #include <AccelStepper.h>
 
 // Motor Constants
-#define STEPS_PER_REVOLUTION 2048
-#define PRESSED_POSITION -1100
-#define HOME_POSITION -800
-#define SCAN_POSITION -1070
-#define ZERO_SPEED 2
-#define DEFAULT_SPEED 1
-#define MAX_ACCEL 500.0
-
 //Pin map
 #define ZERO_SWITCH_PIN 12
 #define IN1_PIN 8
@@ -16,6 +8,20 @@
 #define IN3_PIN 9
 #define IN4_PIN 11
 
+//Position (Steps)
+#define STEPS_PER_REVOLUTION 2048
+#define PRESSED_POSITION -1100
+#define HOME_POSITION -800
+#define SCAN_POSITION -1070
+
+//Speed (Steps/Second)
+#define ZERO_MAX_SPEED 69 //Yes really
+#define RUN_MAX_SPEED 35
+
+//Acceleration (Seps/Sec^2)
+#define MAX_ACCEL 500.0
+
+//Serial Action Codes
 #define ACTION_ZERO 0x01
 #define ACTION_PRESS 0x02
 #define ACTION_RELEASE 0x04
@@ -29,57 +35,75 @@ AccelStepper stepper(
         IN2_PIN,
         IN3_PIN,
         IN4_PIN);
-unsigned long release_time = 0;
+static unsigned long release_time = 0;
+static uint8_t hold_ms_cache = 0;
+static bool is_zeroing = false;
 
+///Move to a given position (decoded from a VALID serial code)
+///And arm a release timer if hold_ms > 0 for PRESS and SCAN actions
 static void move_to(uint8_t action, uint8_t hold_ms) {
     //Set Speed:
     if (action == ACTION_ZERO) {
-        stepper.setSpeed(ZERO_SPEED);
+        stepper.setMaxSpeed(ZERO_MAX_SPEED);
     } else {
-        stepper.setSpeed(DEFAULT_SPEED);
+        stepper.setMaxSpeed(RUN_MAX_SPEED);
     }
 
     switch (action) {
         case ACTION_ZERO:
             stepper.moveTo(STEPS_PER_REVOLUTION);
-            break;
+            is_zeroing = true;
+            return;
         case ACTION_PRESS:
             stepper.moveTo(PRESSED_POSITION);
             break;
         case ACTION_RELEASE:
             stepper.moveTo(HOME_POSITION);
-            break;
+            return;
         case ACTION_SCAN:
             stepper.moveTo(SCAN_POSITION);
             break;
     }
 
-    if (hold_ms > 0) {
-        release_time = millis() + hold_ms;
-    }
+    if (hold_ms > 0)
+        hold_ms_cache = hold_ms;
 }
 
-//This can hang indefinitely, need some kind of scheduling
-void decode_serial(uint8_t buf[11]) {
-    uint8_t action = buf[3];
-    uint8_t duration_ms = buf[4];
-    move_to(action, duration_ms);
+void decode_serial(const uint8_t *buf) {
+    if (is_zeroing) return;
+    uint8_t action = buf[2];
+    if (action != ACTION_ZERO && action != ACTION_PRESS &&
+        action != ACTION_RELEASE && action != ACTION_SCAN) return;
+    release_time = 0;
+    hold_ms_cache = 0;
+    move_to(action, buf[3]);
 }
 
 void stepper_setup() {
-    pinMode(ZERO_SWITCH_PIN, INPUT); //Can use internal pull up here
-    stepper.setMaxSpeed(STEPS_PER_REVOLUTION * 0.25);
+    pinMode(ZERO_SWITCH_PIN, INPUT_PULLUP);
     stepper.setAcceleration(MAX_ACCEL);
     move_to(ACTION_ZERO, 0);
 }
 
 void stepper_loop() {
-    if (digitalRead(ZERO_SWITCH_PIN)) {
-        stepper.setCurrentPosition(0);
+    if (is_zeroing) {
+        if (!digitalRead(ZERO_SWITCH_PIN)) {
+            stepper.setCurrentPosition(0);
+            is_zeroing = false;
+            move_to(ACTION_RELEASE, 0);
+        } else if (stepper.distanceToGo() == 0) {
+            stepper.disableOutputs();
+            exit(1);
+        }
     }
-    if (millis() >= release_time && release_time != 0) {
-        move_to(ACTION_RELEASE, 0);
+
+    if (hold_ms_cache > 0 && stepper.distanceToGo() == 0) {
+        release_time = millis() + hold_ms_cache;
+        hold_ms_cache = 0;
+    } else if (release_time != 0 && (long)(millis() - release_time) >= 0) {
         release_time = 0;
+        move_to(ACTION_RELEASE, 0);
     }
     stepper.run();
 }
+

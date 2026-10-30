@@ -1,6 +1,6 @@
 #use uno for actual deploy
 baud := 38400
-board := mega
+board := uno
 chipset := atmega16u2
 project := main
 tty_port := /dev/ttyACM0

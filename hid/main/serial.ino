@@ -5,8 +5,9 @@
 // SoftwareSerial reception. LED 13 flashes for every good frame.
 
 #include <SoftwareSerial.h>
+#include "actuator.h"
 
-#define UART_BAUD 115200 //Matches Firmare
+#define UART_BAUD 115200 //Matches Firmware
 #define RX_PIN 2
 #define TX_PIN 3
 #define RS232_INVERT true
@@ -18,13 +19,13 @@ SoftwareSerial link(RX_PIN, TX_PIN, RS232_INVERT);
 
 uint8_t buf[11]; //Array of 11 Bytes
 uint8_t pos = 0; //Counter for which byte in the current packet we are on
-uint8_t packet_size = 0; //Number of bytes in the current packet, wastes a byte for easier indexing
+uint8_t packet_size = 0; //Number of bytes in the current packet
 
 //Timestamps
 unsigned long lastByte = 0;
 unsigned long ledOffAt = 0;
 
-void reset() {
+static void reset() {
     pos = packet_size = 0;
 }
 
@@ -35,51 +36,46 @@ void serial_setup() {
     link.begin(LINK_BAUD);
 }
 
-//Parse a single byte of recieved data
+//Parse a single byte of received data
 static void handle(uint8_t b) {
-    //Special case for fresh byte
+    //Special case for SYNC on a fresh packet
     if (pos == 0) {
-        //Detect 0b01010101010101
+        //Detect 0b10101010
         if (b == 0xAA) {
-            pos += 1; //Move to the next byte
-            buf[pos] = b; //Shove er in the buffer
+            buf[pos++] = b; //Shove er in the buffer
         }
 
         return; //No further parsing for byte 1
     }
 
     //Load byte into buffer
-    pos += 1;
-    buf[pos] = b;
+    buf[pos++] = b;
 
-    //Special Case for TYPE data on byte 2.
+    //Special Case for TYPE data
     //Notice this checks with the updated pos instead of the actual position
     if (pos == 2) {
         //Type 0x01 - Keyboard is an 11-byte packet with bytes:
         //0 - Sync
-        //1 - Blank
-        //2 - Type
-        //3-10 - Data (HID encoded)
-        //11 - Checksum
+        //1 - Type
+        //2-9 - Data (HID encoded)
+        //10 - Checksum
         if (b == 0x01) { //Keyboard Packet
             packet_size = 11;
         }
         //Type 0x02 - Mouse is a 7-byte packet with bytes:
         //0 - Sync
-        //1 - Blank
-        //2 - Type
-        //3-6 - Data (HID Encoded)
-        //7 - Checksum
+        //1 - Type
+        //2-5 - Data (HID Encoded)
+        //6 - Checksum
         else if (b == 0x02) {
             packet_size = 7;
         }
-        //Type 0x04 - Actuator is a 4-byte packet with bytes:
+        //Type 0x04 - Actuator is a 5-byte packet with bytes:
         //0 - Sync
-        //1 - Blank
-        //2 - Type
-        //3 - Action (Zero, Press, Release, Scan)
-        //4 - Duration as a u8
-        //5 - Checksum
+        //1 - Type
+        //2 - Action (Zero, Press, Release, Scan)
+        //3 - Duration as a u8
+        //4 - Checksum
         else if (b == 0x04) {
             packet_size = 5;
         }
@@ -94,14 +90,14 @@ static void handle(uint8_t b) {
     if (pos == packet_size) {
         uint8_t chk = 0;
 
-        //Bitwise OR the non-checksum bytes together
+        //Bitwise XOR the non-checksum bytes together
         for (uint8_t i = 1; i < packet_size - 1; i++) {
             chk ^= buf[i];
         }
 
-        //Ceck if our calculated checksum matches the one we recieved
+        //Check if our calculated checksum matches the one we received
         if (chk == buf[packet_size - 1]) {
-            switch (buf[2]) {
+            switch (buf[1]) {
               case 0x01:
               case 0x02:
                   //Write data to USB
@@ -112,7 +108,7 @@ static void handle(uint8_t b) {
                   break;
             }
 
-            //Toggle LED off to guarantee some blinking when data is being sent
+            //Toggle LED on to guarantee some blinking when data is being sent
             digitalWrite(LED_BUILTIN, HIGH);
             ledOffAt = millis() + LED_BLINK_MS;
         }
@@ -121,7 +117,7 @@ static void handle(uint8_t b) {
 }
 
 void serial_loop() {
-    //Loop through all recieved, buffered bytes
+    //Loop through all received, buffered bytes
     while (link.available() > 0) {
         handle(link.read());
         lastByte = millis(); //Store the timestamp of this byte
