@@ -1,7 +1,7 @@
 #![allow(dead_code)]
 use std::time::{SystemTime, UNIX_EPOCH};
 use std::fs::{self, File};
-use std::io::Result;
+use std::io::{Result, Write};
 use std::io;
 const MOUNT_PATH: &str = "";
 
@@ -17,7 +17,8 @@ pub fn new_log() -> Result<String> {
 }
 
 pub fn log_event(data: &str, path: &str) -> Result<()> {
-    fs::write(path, format!("{data}\n\n")) //MD Line Spacing
+    let mut f = fs::OpenOptions::new().append(true).open(path)?;
+    write!(f, "{data}\n\n")
 }
 
 pub fn prompt_human(msg: &str) {

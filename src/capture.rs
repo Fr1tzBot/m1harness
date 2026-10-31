@@ -10,7 +10,7 @@ pub struct CaptureController {
 }
 
 impl CaptureController {
-    pub fn new() -> Result<Camera, Box<dyn std::error::Error>> {
+    pub fn new() -> Result<Self, Box<dyn std::error::Error>> {
         let format = RequestedFormat::new::<RgbFormat>(
             RequestedFormatType::AbsoluteHighestFrameRate,
         );
@@ -21,7 +21,7 @@ impl CaptureController {
         for _ in 0..10 {
             camera.frame()?;
         }
-        Ok(camera)
+        Ok(Self { camera })
     }
 
     pub fn capture(&mut self, path: &str) -> Result<(), Box<dyn std::error::Error>> {

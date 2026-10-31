@@ -11,7 +11,7 @@ use crate::util::hid;
 pub fn press_key(serial_controller: &mut SerialController, keystroke: Keystroke, duration_ms: u64) -> Result<()> {
     serial_controller.send(SerialType::KEYBOARD, &keystroke.encode())?; // key down
     sleep(Duration::from_millis(duration_ms));
-    serial_controller.send(SerialType::MOUSE, &[0; 8])?;
+    serial_controller.send(SerialType::KEYBOARD, &[0; 8])?;
     Ok(())
 }
 

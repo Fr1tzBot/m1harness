@@ -25,7 +25,7 @@ impl SerialController {
     pub fn new() -> serialport::Result<Self> {
         let serial_port = serialport::new(SERIAL_PORT, BAUD)
         .data_bits(serialport::DataBits::Eight)
-        .parity(serialport::Parity::None) //Simple parity because we have to decode it ourselves
+        .parity(serialport::Parity::None) //Custom Checksum because we have to decode it ourselves
         .stop_bits(serialport::StopBits::One)
         .flow_control(serialport::FlowControl::None)
         .timeout(Duration::from_millis(100))
