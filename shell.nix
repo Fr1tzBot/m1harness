@@ -4,18 +4,19 @@ pkgs.mkShell {
     packages = with pkgs; [
         arduino-cli
         arduino-language-server
-        dfu-programmer
-        usbutils
-        unzip
         bacon
         cargo
         clang
+        clippy
+        dfu-programmer
         pkg-config
+        rust-analyzer
         rustc
         rustfmt
-        clippy
-        rust-analyzer
         udev
+        unzip
+        usbutils
+        v4l-utils
     ];
 
 buildInputs = with pkgs; [
