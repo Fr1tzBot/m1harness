@@ -10,10 +10,12 @@ use std::error::Error;
 
 use crate::serial::SerialController;
 use crate::capture::CaptureController;
+use crate::log::LogSession;
 
 fn main() -> Result<(), Box<dyn Error>>{
-    let serial = SerialController::new()?;
-    let capture = CaptureController::new()?;
-    let log_file = log::new_log()?;
+    let mut serial = SerialController::new()?;
+    let mut capture = CaptureController::new()?;
+    let mut log_session = LogSession::new()?;
+    capture.capture(&log_session.get_capture_path()?)?;
     Ok(())
 }
