@@ -6,10 +6,11 @@ use std::fs::File;
 
 use ssh2::Session;
 
-const ADDRESS_LINUX: &str = "";
+const ADDRESS_LINUX: &str = "192.168.1.85:22";
 const ADDRESS_MACOS: &str = "";
 const USERNAME: &str = "fritz";
-const PRIVKEY_PATH: &str = "";
+const PRIVKEY_PATH: &str = "/home/fritz/.ssh/id_ed25519";
+const SSH_TIMEOUT: u32 = 10000;
 
 //Collection of ssh-controlling functions
 pub enum Host {
@@ -25,6 +26,7 @@ fn new_session(host: Host) -> Result<Session> {
         }
     )?;
     let mut sesh = Session::new()?;
+    sesh.set_timeout(SSH_TIMEOUT);
     sesh.set_tcp_stream(tcp);
     sesh.handshake()?;
     sesh.userauth_pubkey_file(USERNAME, None, Path::new(PRIVKEY_PATH), None)?;
