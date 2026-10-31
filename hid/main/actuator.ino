@@ -36,12 +36,12 @@ AccelStepper stepper(
         IN3_PIN,
         IN4_PIN);
 static unsigned long release_time = 0;
-static uint8_t hold_ms_cache = 0;
+static uint8_t hold_s_cache = 0;
 static bool is_zeroing = false;
 
 ///Move to a given position (decoded from a VALID serial code)
 ///And arm a release timer if hold_ms > 0 for PRESS and SCAN actions
-static void move_to(uint8_t action, uint8_t hold_ms) {
+static void move_to(uint8_t action, uint8_t hold_s) {
     //Set Speed:
     if (action == ACTION_ZERO) {
         stepper.setMaxSpeed(ZERO_MAX_SPEED);
@@ -65,8 +65,8 @@ static void move_to(uint8_t action, uint8_t hold_ms) {
             break;
     }
 
-    if (hold_ms > 0)
-        hold_ms_cache = hold_ms;
+    if (hold_s > 0)
+        hold_s_cache = hold_s;
 }
 
 void decode_serial(const uint8_t *buf) {
@@ -75,7 +75,7 @@ void decode_serial(const uint8_t *buf) {
     if (action != ACTION_ZERO && action != ACTION_PRESS &&
         action != ACTION_RELEASE && action != ACTION_SCAN) return;
     release_time = 0;
-    hold_ms_cache = 0;
+    hold_s_cache = 0;
     move_to(action, buf[3]);
 }
 
@@ -97,9 +97,9 @@ void stepper_loop() {
         }
     }
 
-    if (hold_ms_cache > 0 && stepper.distanceToGo() == 0) {
-        release_time = millis() + hold_ms_cache;
-        hold_ms_cache = 0;
+    if (hold_s_cache > 0 && stepper.distanceToGo() == 0) {
+        release_time = millis() + ((unsigned long)hold_s_cache*1000);
+        hold_s_cache = 0;
     } else if (release_time != 0 && (long)(millis() - release_time) >= 0) {
         release_time = 0;
         move_to(ACTION_RELEASE, 0);
