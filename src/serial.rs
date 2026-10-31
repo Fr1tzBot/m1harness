@@ -12,8 +12,8 @@ static DELAY_MS: AtomicU64 = AtomicU64::new(12); // the 328P SoftwareSerial need
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SerialType {
-    KEYBOARD = 0x01,
-    MOUSE = 0x02,
+    Keyboard = 0x01,
+    Mouse = 0x02,
     Actuator = 0x04
 }
 

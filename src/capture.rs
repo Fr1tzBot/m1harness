@@ -12,7 +12,7 @@ pub struct CaptureController {
 impl CaptureController {
     pub fn new() -> Result<Self, Box<dyn std::error::Error>> {
         let format = RequestedFormat::new::<RgbFormat>(
-            RequestedFormatType::AbsoluteHighestFrameRate,
+            RequestedFormatType::AbsoluteHighestResolution,
         );
         let mut camera = Camera::new(CameraIndex::Index(0), format)?;
         camera.open_stream()?;

@@ -4,6 +4,45 @@ use num_enum::TryFromPrimitive;
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, TryFromPrimitive)]
 pub enum Key {
+    None = 0x0,
+    A = 0x04,
+    B = 0x05,
+    C = 0x06,
+    D = 0x07,
+    E = 0x08,
+    F = 0x09,
+    G = 0x0a,
+    H = 0x0b,
+    I = 0x0c,
+    J = 0x0d,
+    K = 0x0e,
+    L = 0x0f,
+    M = 0x10,
+    N = 0x11,
+    O = 0x12,
+    P = 0x13,
+    Q = 0x14,
+    R = 0x15,
+    S = 0x16,
+    T = 0x17,
+    U = 0x18,
+    V = 0x19,
+    W = 0x1a,
+    X = 0x1b,
+    Y = 0x1c,
+    Z = 0x1d,
+
+    ONE = 0x1e,
+    TWO = 0x1f,
+    THREE = 0x20,
+    FOUR = 0x21,
+    FIVE = 0x22,
+    SIX = 0x23,
+    SEVEN = 0x24,
+    EIGHT = 0x25,
+    NINE = 0x26,
+    ZERO = 0x27,
+
     Enter = 0x28,
     Escape = 0x29,
     Backspace = 0x2A,
@@ -56,8 +95,8 @@ pub enum MouseButton {
     LEFT =    0x01,
     RIGHT =   0x02,
     MIDDLE =  0x04,
-    BACK =    0x10,
-    FORWARD = 0x20
+    BACK =    0x08,
+    FORWARD = 0x10
 }
 
 
@@ -92,7 +131,7 @@ impl Keystroke {
     }
 }
 
-pub fn encode_mousebuttons(mousebuttons: Vec<MouseButton>)  -> u8{
+pub fn encode_mousebuttons(mousebuttons: &[MouseButton])  -> u8{
     mousebuttons.iter().fold(0u8, |acc, m| acc | *m as u8)
 }
 
