@@ -59,6 +59,11 @@
 			USB_Descriptor_Interface_t            HID2_MouseInterface;
 			USB_HID_Descriptor_HID_t              HID2_MouseHID;
 			USB_Descriptor_Endpoint_t             HID2_ReportINEndpoint;
+
+			// Absolute Mouse HID Interface
+			USB_Descriptor_Interface_t            HID3_AbsMouseInterface;
+			USB_HID_Descriptor_HID_t              HID3_AbsMouseHID;
+			USB_Descriptor_Endpoint_t             HID3_ReportINEndpoint;
 		} USB_Descriptor_Configuration_t;
 
 		/** Enum for the device interface descriptor IDs within the device. Each interface descriptor
@@ -69,6 +74,7 @@
 		{
 			INTERFACE_ID_Keyboard = 0, /**< Keyboard interface descriptor ID */
 			INTERFACE_ID_Mouse    = 1, /**< Mouse interface descriptor ID */
+			INTERFACE_ID_AbsMouse = 2, /**< Absolute mouse interface descriptor ID */
 		};
 
 		/** Enum for the device string descriptor IDs within the device. Each string descriptor should
@@ -88,6 +94,9 @@
 
 		/** Endpoint address of the Mouse HID reporting IN endpoint. */
 		#define MOUSE_IN_EPADDR           (ENDPOINT_DIR_IN | 3)
+
+		/** Endpoint address of the absolute Mouse HID reporting IN endpoint. */
+		#define ABSMOUSE_IN_EPADDR        (ENDPOINT_DIR_IN | 2)
 
 		/** Size in bytes of each of the HID reporting IN endpoints. */
 		#define HID_EPSIZE                8
