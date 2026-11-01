@@ -12,7 +12,7 @@ use std::io::{self, BufRead, Write};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use serde_json::{json, Value};
 
-use crate::actuator;
+use crate::actuator::{self, ActuatorAction};
 use crate::capture::CaptureController;
 use crate::hid;
 use crate::log::LogSession;
@@ -175,10 +175,12 @@ impl McpServer {
             }
 
             // ---- Actuator ----
+            // position/home are optional overrides of the defaults in actuator.rs, for tuning
             "power_button_press" => {
                 let d = opt_int(args, "duration_s", 0, 0, 255)? as u8;
-                actuator::press_power_button(&mut self.serial, d).map_err(io_err)?;
-                Ok(vec![text(&format!("Power button pressed for {d}s"))])
+                let (target, home) = parse_positions(args, actuator::PRESSED_POSITION)?;
+                actuator::actuate(&mut self.serial, ActuatorAction::Press, d, target, home).map_err(io_err)?;
+                Ok(vec![text(&format!("Power button pressed for {d}s (position {target}, home {home})"))])
             }
             "power_button_tap" => {
                 actuator::tap_power_button(&mut self.serial).map_err(io_err)?;
@@ -186,16 +188,19 @@ impl McpServer {
             }
             "scan_fingerprint" => {
                 let d = opt_int(args, "duration_s", 1, 0, 255)? as u8;
-                actuator::scan_fingerprint(&mut self.serial, d).map_err(io_err)?;
-                Ok(vec![text(&format!("Fingerprint scan actuated for {d}s"))])
+                let (target, home) = parse_positions(args, actuator::SCAN_POSITION)?;
+                actuator::actuate(&mut self.serial, ActuatorAction::Scan, d, target, home).map_err(io_err)?;
+                Ok(vec![text(&format!("Fingerprint scan actuated for {d}s (position {target}, home {home})"))])
             }
             "actuator_release" => {
-                actuator::release(&mut self.serial).map_err(io_err)?;
-                Ok(vec![text("Actuators released")])
+                let (_, home) = parse_positions(args, actuator::HOME_POSITION)?;
+                actuator::actuate(&mut self.serial, ActuatorAction::Release, 0, home, home).map_err(io_err)?;
+                Ok(vec![text(&format!("Actuators released (home {home})"))])
             }
             "actuator_rezero" => {
-                actuator::rezero(&mut self.serial).map_err(io_err)?;
-                Ok(vec![text("Actuators re-zeroed")])
+                let (_, home) = parse_positions(args, actuator::HOME_POSITION)?;
+                actuator::actuate(&mut self.serial, ActuatorAction::Zero, 0, home, home).map_err(io_err)?;
+                Ok(vec![text(&format!("Actuators re-zeroed (home {home})"))])
             }
 
             // ---- Screen capture (camera) ----
@@ -281,6 +286,10 @@ fn buttons_prop(desc: &str) -> Value {
     })
 }
 
+fn position_prop(desc: &str) -> Value {
+    int_prop(desc, actuator::POSITION_MIN as i64, actuator::POSITION_MAX as i64)
+}
+
 fn host_prop() -> Value {
     json!({ "type": "string", "enum": ["linux", "macos"], "description": "Target host" })
 }
@@ -361,7 +370,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "power_button_press",
             "Press the target's power button with the actuator and hold it for duration_s seconds.",
-            json!({ "duration_s": int_prop("Hold time in seconds (default 0 = tap)", 0, 255) }),
+            json!({
+                "duration_s": int_prop("Hold time in seconds (default 0 = tap)", 0, 255),
+                "position": position_prop("Pressed stepper position (default from actuator.rs)"),
+                "home": position_prop("Stepper position to return to (default from actuator.rs)")
+            }),
             &[],
         ),
         tool(
@@ -373,19 +386,23 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "scan_fingerprint",
             "Actuate the fingerprint scanner (Touch ID) for duration_s seconds.",
-            json!({ "duration_s": int_prop("Scan time in seconds (default 1)", 0, 255) }),
+            json!({
+                "duration_s": int_prop("Scan time in seconds (default 1)", 0, 255),
+                "position": position_prop("Scan stepper position (default from actuator.rs)"),
+                "home": position_prop("Stepper position to return to (default from actuator.rs)")
+            }),
             &[],
         ),
         tool(
             "actuator_release",
             "Release any actuator currently pressed.",
-            json!({}),
+            json!({ "home": position_prop("Stepper position to return to (default from actuator.rs)") }),
             &[],
         ),
         tool(
             "actuator_rezero",
             "Re-zero the actuator position.",
-            json!({}),
+            json!({ "home": position_prop("Stepper position to go to after zeroing (default from actuator.rs)") }),
             &[],
         ),
         tool(
@@ -494,6 +511,14 @@ fn parse_host(args: &Value) -> Result<Host, String> {
         "macos" | "mac" => Ok(Host::Macos),
         other => Err(format!("Unknown host '{other}' (expected 'linux' or 'macos')")),
     }
+}
+
+/// Optional (position, home) overrides for actuator tools.
+fn parse_positions(args: &Value, default_target: i16) -> Result<(i16, i16), String> {
+    let (min, max) = (actuator::POSITION_MIN as i64, actuator::POSITION_MAX as i64);
+    let target = opt_int(args, "position", default_target as i64, min, max)? as i16;
+    let home = opt_int(args, "home", actuator::HOME_POSITION as i64, min, max)? as i16;
+    Ok((target, home))
 }
 
 fn button_from_name(name: &str) -> Result<MouseButton, String> {
