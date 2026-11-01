@@ -33,15 +33,15 @@ impl LogSession {
     }
 
     pub fn get_capture_path(&mut self) -> Result<String> {
-        let out = format!("{0}/capture-{1}.jpg", self.log_dir, self.capture_count);
+        let out = format!("{0}capture-{1}.jpg", self.log_dir, self.capture_count);
         self.capture_count += 1;
-        self.log_event("![Alt text](image-url)")?;
+        self.log_event("![Alt text]({out})")?;
         Ok(out)
     }
 
     pub fn log_event(&self, data: &str) -> Result<()> {
         let mut f = fs::OpenOptions::new().append(true).open(&self.log_file)?;
-        println!("Logged Event: {data}");
+        eprintln!("Logged Event: {data}");
         write!(f, "{data}\n\n")
     }
 }
@@ -49,7 +49,5 @@ impl LogSession {
 
 
 pub fn prompt_human(msg: &str) {
-    println!("{msg}\nPress Enter to Continue:");
-    let mut buf = String::new();
-    io::stdin().read_line(&mut buf).unwrap();
+    eprintln!("{msg}\n");
 }
