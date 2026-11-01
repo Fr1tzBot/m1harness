@@ -1,5 +1,6 @@
 #![allow(dead_code)]
 use num_enum::TryFromPrimitive;
+use std::io::{Error, ErrorKind, Result};
 
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, TryFromPrimitive)]
@@ -32,6 +33,7 @@ pub enum Key {
     Y = 0x1c,
     Z = 0x1d,
 
+
     ONE = 0x1e,
     TWO = 0x1f,
     THREE = 0x20,
@@ -49,6 +51,19 @@ pub enum Key {
     Tab = 0x2B,
     Space = 0x2C,
     CapsLock = 0x39,
+
+    // Punctuation (US layout)
+    Minus = 0x2D,
+    Equal = 0x2E,
+    LeftBracket = 0x2F,
+    RightBracket = 0x30,
+    Backslash = 0x31,
+    Semicolon = 0x33,
+    Apostrophe = 0x34,
+    Grave = 0x35,
+    Comma = 0x36,
+    Period = 0x37,
+    Slash = 0x38,
 
     F1 = 0x3A, F2 = 0x3B, F3 = 0x3C, F4 = 0x3D,
     F5 = 0x3E, F6 = 0x3F, F7 = 0x40, F8 = 0x41,
@@ -112,16 +127,13 @@ impl From<Key> for Keystroke {
 }
 
 impl Keystroke {
-    pub fn from_char(c: char) -> Option<Self> {
+    pub fn from_char(c: char) -> Result<Self> {
         let (shift, key) = char_to_hid(c)?;
-        let key = match Key::try_from(key) {
-            Ok(num) => num,
-            Err(_e) => return None
-        };
+        let key = Key::try_from(key);
 
-        Some(Keystroke {
+        Ok(Keystroke {
             modifiers: if shift { vec![Modifiers::LSHIFT] } else { vec![] },
-            key,
+            key: key.map_err(|e| Error::new(ErrorKind::InvalidData, e.to_string()))?,
         })
     }
 
@@ -136,7 +148,7 @@ pub fn encode_mousebuttons(mousebuttons: &[MouseButton])  -> u8{
 }
 
 /// Returns (needs_shift, keycode) for a char on a US QWERTY layout.
-pub fn char_to_hid(c: char) -> Option<(bool, u8)> {
+pub fn char_to_hid(c: char) -> Result<(bool, u8)> {
     let r = match c {
         'a'..='z' => (false, 0x04 + (c as u8 - b'a')),
         'A'..='Z' => (true, 0x04 + (c as u8 - b'A')),
@@ -163,7 +175,7 @@ pub fn char_to_hid(c: char) -> Option<(bool, u8)> {
         ',' => (false, 0x36), '<' => (true, 0x36),
         '.' => (false, 0x37), '>' => (true, 0x37),
         '/' => (false, 0x38), '?' => (true, 0x38),
-        _ => return None,
+        _ => return Err(Error::new(ErrorKind::InvalidData, format!("Invalid Character {c}."))),
     };
-    Some(r)
+    Ok(r)
 }

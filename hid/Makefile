@@ -12,7 +12,7 @@ clean:
 	doas dfu-programmer $(chipset) flash stock_uno_16u2.hex
 	doas dfu-programmer $(chipset) reset
 	$(warning "Replug Required")
-deploy: clean build
+deploy: build
 	arduino-cli upload --fqbn arduino:avr:$(board) -p $(tty_port) $(project)
 	$(warning "Short the pins and confirm you see dfu in lsusb")
 	read -r

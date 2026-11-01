@@ -25,10 +25,7 @@ pub fn type_text(serial_controller: &mut SerialController, text: &str) -> Result
     for c in text.chars() {
         tap_key(
             serial_controller,
-            match Keystroke::from_char(c) {
-                Some(k) => k,
-                None => return Err(Error::new(ErrorKind::InvalidData, format!("Invalid Character {c}.")))
-            }
+            Keystroke::from_char(c)?
         )?;
     }
     Ok(())
