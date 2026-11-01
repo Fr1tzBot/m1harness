@@ -35,18 +35,22 @@ pub fn mouse_move_relative(serial_controller: &mut SerialController, dx: i8, dy:
     serial_controller.send(SerialType::Mouse, &[hid::encode_mousebuttons(buttons), dx as u8, dy as u8, dscroll as u8])
 }
 
-///Unknown functionality absolute movement
+///Max HID absolute coordinate (descriptor uses a signed 16-bit logical max)
+pub const ABS_MAX: u16 = 32767;
+
+///Move to an absolute position, x/y in 0..=ABS_MAX (clamped)
 pub fn mouse_move_absolute(serial_controller: &mut SerialController, x: u16, y: u16, dscroll: i8, buttons: &[MouseButton]) ->  Result<()> {
-    let [xl, xh] = x.to_le_bytes();
-    let [yl, yh] = y.to_le_bytes();
-    serial_controller.send(SerialType::Mouse, &[hid::encode_mousebuttons(buttons), xl, xh, yl, yh, dscroll as u8])
+    let [xl, xh] = x.min(ABS_MAX).to_le_bytes();
+    let [yl, yh] = y.min(ABS_MAX).to_le_bytes();
+    serial_controller.send(SerialType::MouseAbsolute, &[hid::encode_mousebuttons(buttons), xl, xh, yl, yh, dscroll as u8])
 }
 
 
 pub fn mouse_drag(serial_controller: &mut SerialController, x1: u16, y1: u16, x2: u16, y2: u16, buttons: &[MouseButton], duration_ms: u64) -> Result<()>{
-    const STEP_MS: u64 = 10;
-    let steps = (duration_ms / STEP_MS).max(1);
-    let delay = Duration::from_millis(duration_ms / steps);
+    // each send already sleeps for the serial pacing delay, so steps can't be shorter than that
+    let step_ms = SerialController::send_delay_ms().max(10);
+    let steps = (duration_ms / step_ms).max(1);
+    let delay = Duration::from_millis((duration_ms / steps).saturating_sub(SerialController::send_delay_ms()));
 
     // 1. Move to the start with no buttons held, and let the cursor settle
     mouse_move_absolute(serial_controller, x1, y1, 0, &[])?;
@@ -70,10 +74,12 @@ pub fn mouse_drag(serial_controller: &mut SerialController, x1: u16, y1: u16, x2
 }
 
 pub fn mouse_click(serial_controller: &mut SerialController, button: MouseButton, x: u16, y: u16) -> Result<()> {
-    //1. move to specified position
+    //1. move to specified position, give the cursor time to land before pressing
     mouse_move_absolute(serial_controller, x, y, 0, &[])?;
-    //2. Click mouse
+    sleep(Duration::from_millis(20));
+    //2. Click mouse, hold long enough that press and release land in separate USB reports
     mouse_move_absolute(serial_controller, x, y, 0, &[button])?;
+    sleep(Duration::from_millis(30));
     //3. Release mouse
     mouse_move_absolute(serial_controller, x, y, 0, &[])?;
     Ok(())
