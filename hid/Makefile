@@ -1,3 +1,4 @@
+.PHONY: build usb usb-clean clean deploy monitor setup
 #use uno for actual deploy
 baud := 38400
 board := uno
@@ -7,6 +8,10 @@ tty_port := /dev/ttyACM0
 
 build:
 	arduino-cli compile --fqbn arduino:avr:$(board) $(project)
+usb:
+	$(MAKE) -C usb all
+usb-clean:
+	$(MAKE) -C usb clean
 clean:
 	doas dfu-programmer $(chipset) erase
 	doas dfu-programmer $(chipset) flash stock_uno_16u2.hex

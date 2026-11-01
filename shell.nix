@@ -17,6 +17,10 @@ pkgs.mkShell {
         unzip
         usbutils
         v4l-utils
+
+        # 16U2 USB firmware (LUFA)
+        pkgsCross.avr.buildPackages.gcc
+        pkgsCross.avr.buildPackages.binutils
     ];
 
 buildInputs = with pkgs; [
