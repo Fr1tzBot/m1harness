@@ -23,7 +23,7 @@ impl LogSession {
         let log_dir: String = format!("{MOUNT_PATH}/log-{secs}/");
         let log_file: String = format!("{log_dir}log-{secs}.md");
         File::create(&log_file)?;
-        println!("Creating log at {log_dir}");
+        eprintln!("Creating log at {log_dir}");
         Ok(Self {
             timestamp: secs,
             capture_count: 0,
@@ -33,9 +33,11 @@ impl LogSession {
     }
 
     pub fn get_capture_path(&mut self) -> Result<String> {
-        let out = format!("{0}capture-{1}.jpg", self.log_dir, self.capture_count);
+        let name = format!("capture-{}.jpg", self.capture_count);
+        let out = format!("{}{name}", self.log_dir);
         self.capture_count += 1;
-        self.log_event("![Alt text]({out})")?;
+        //Relative link so the markdown log renders wherever the log dir is mounted
+        self.log_event(&format!("![{name}]({name})"))?;
         Ok(out)
     }
 
