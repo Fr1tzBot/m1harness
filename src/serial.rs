@@ -14,7 +14,8 @@ static DELAY_MS: AtomicU64 = AtomicU64::new(12); // the 328P SoftwareSerial need
 pub enum SerialType {
     Keyboard = 0x01,
     Mouse = 0x02,
-    Actuator = 0x04
+    Actuator = 0x04,
+    MouseAbsolute = 0x08
 }
 
 pub struct SerialController {
@@ -31,6 +32,11 @@ impl SerialController {
         .timeout(Duration::from_millis(100))
         .open()?;
         Ok(Self { serial_port })
+    }
+
+    ///Pacing delay applied after every send
+    pub fn send_delay_ms() -> u64 {
+        DELAY_MS.load(Ordering::Relaxed)
     }
 
     ///Send a single serial packet

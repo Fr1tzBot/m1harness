@@ -143,36 +143,36 @@ impl McpServer {
                     .map_err(io_err)?;
                 Ok(vec![text("Mouse moved (relative)")])
             }
-            // "mouse_move_absolute" => {
-            //     let x = req_int(args, "x", 0, 65_535)? as u16;
-            //     let y = req_int(args, "y", 0, 65_535)? as u16;
-            //     let scroll = opt_int(args, "scroll", 0, -128, 127)? as i8;
-            //     let buttons = parse_buttons(args, "buttons", &[])?;
-            //     hid::mouse_move_absolute(&mut self.serial, x, y, scroll, &buttons)
-            //         .map_err(io_err)?;
-            //     Ok(vec![text("Mouse moved (absolute)")])
-            // }
-            // "mouse_click" => {
-            //     let x = req_int(args, "x", 0, 65_535)? as u16;
-            //     let y = req_int(args, "y", 0, 65_535)? as u16;
-            //     let button = parse_buttons(args, "button", &[MouseButton::LEFT])?
-            //         .first()
-            //         .copied()
-            //         .unwrap_or(MouseButton::LEFT);
-            //     hid::mouse_click(&mut self.serial, button, x, y).map_err(io_err)?;
-            //     Ok(vec![text("Mouse clicked")])
-            // }
-            // "mouse_drag" => {
-            //     let x1 = req_int(args, "x1", 0, 65_535)? as u16;
-            //     let y1 = req_int(args, "y1", 0, 65_535)? as u16;
-            //     let x2 = req_int(args, "x2", 0, 65_535)? as u16;
-            //     let y2 = req_int(args, "y2", 0, 65_535)? as u16;
-            //     let duration = opt_int(args, "duration_ms", 500, 1, 60_000)? as u64;
-            //     let buttons = parse_buttons(args, "buttons", &[MouseButton::LEFT])?;
-            //     hid::mouse_drag(&mut self.serial, x1, y1, x2, y2, &buttons, duration)
-            //         .map_err(io_err)?;
-            //     Ok(vec![text("Mouse dragged")])
-            // }
+            "mouse_move_absolute" => {
+                let x = req_int(args, "x", 0, 32_767)? as u16;
+                let y = req_int(args, "y", 0, 32_767)? as u16;
+                let scroll = opt_int(args, "scroll", 0, -128, 127)? as i8;
+                let buttons = parse_buttons(args, "buttons", &[])?;
+                hid::mouse_move_absolute(&mut self.serial, x, y, scroll, &buttons)
+                    .map_err(io_err)?;
+                Ok(vec![text("Mouse moved (absolute)")])
+            }
+            "mouse_click" => {
+                let x = req_int(args, "x", 0, 32_767)? as u16;
+                let y = req_int(args, "y", 0, 32_767)? as u16;
+                let button = parse_buttons(args, "button", &[MouseButton::LEFT])?
+                    .first()
+                    .copied()
+                    .unwrap_or(MouseButton::LEFT);
+                hid::mouse_click(&mut self.serial, button, x, y).map_err(io_err)?;
+                Ok(vec![text("Mouse clicked")])
+            }
+            "mouse_drag" => {
+                let x1 = req_int(args, "x1", 0, 32_767)? as u16;
+                let y1 = req_int(args, "y1", 0, 32_767)? as u16;
+                let x2 = req_int(args, "x2", 0, 32_767)? as u16;
+                let y2 = req_int(args, "y2", 0, 32_767)? as u16;
+                let duration = opt_int(args, "duration_ms", 500, 1, 60_000)? as u64;
+                let buttons = parse_buttons(args, "buttons", &[MouseButton::LEFT])?;
+                hid::mouse_drag(&mut self.serial, x1, y1, x2, y2, &buttons, duration)
+                    .map_err(io_err)?;
+                Ok(vec![text("Mouse dragged")])
+            }
 
             // ---- Actuator ----
             "power_button_press" => {
@@ -322,42 +322,42 @@ fn tool_definitions() -> Vec<Value> {
             }),
             &["dx", "dy"],
         ),
-        // tool(
-        //     "mouse_move_absolute",
-        //     "Move the mouse to an absolute position (HID absolute coordinates, 0-65535).",
-        //     json!({
-        //         "x": int_prop("X position", 0, 65535),
-        //         "y": int_prop("Y position", 0, 65535),
-        //         "scroll": int_prop("Scroll wheel delta (default 0)", -128, 127),
-        //         "buttons": buttons_prop("Buttons held during the move")
-        //     }),
-        //     &["x", "y"],
-        // ),
-        // tool(
-        //     "mouse_click",
-        //     "Move to an absolute position and click a mouse button.",
-        //     json!({
-        //         "x": int_prop("X position", 0, 65535),
-        //         "y": int_prop("Y position", 0, 65535),
-        //         "button": { "type": "string",
-        //             "enum": ["left", "right", "middle", "back", "forward"],
-        //             "description": "Button to click (default left)" }
-        //     }),
-        //     &["x", "y"],
-        // ),
-        // tool(
-        //     "mouse_drag",
-        //     "Press at (x1,y1), drag to (x2,y2) with the button held, then release.",
-        //     json!({
-        //         "x1": int_prop("Start X", 0, 65535),
-        //         "y1": int_prop("Start Y", 0, 65535),
-        //         "x2": int_prop("End X", 0, 65535),
-        //         "y2": int_prop("End Y", 0, 65535),
-        //         "buttons": buttons_prop("Buttons to hold (default [left])"),
-        //         "duration_ms": int_prop("Drag duration (default 500)", 1, 60000)
-        //     }),
-        //     &["x1", "y1", "x2", "y2"],
-        // ),
+        tool(
+            "mouse_move_absolute",
+            "Move the mouse to an absolute position (HID absolute coordinates, 0-32767).",
+            json!({
+                "x": int_prop("X position", 0, 32767),
+                "y": int_prop("Y position", 0, 32767),
+                "scroll": int_prop("Scroll wheel delta (default 0)", -128, 127),
+                "buttons": buttons_prop("Buttons held during the move")
+            }),
+            &["x", "y"],
+        ),
+        tool(
+            "mouse_click",
+            "Move to an absolute position and click a mouse button.",
+            json!({
+                "x": int_prop("X position", 0, 32767),
+                "y": int_prop("Y position", 0, 32767),
+                "button": { "type": "string",
+                    "enum": ["left", "right", "middle", "back", "forward"],
+                    "description": "Button to click (default left)" }
+            }),
+            &["x", "y"],
+        ),
+        tool(
+            "mouse_drag",
+            "Press at (x1,y1), drag to (x2,y2) with the button held, then release.",
+            json!({
+                "x1": int_prop("Start X", 0, 32767),
+                "y1": int_prop("Start Y", 0, 32767),
+                "x2": int_prop("End X", 0, 32767),
+                "y2": int_prop("End Y", 0, 32767),
+                "buttons": buttons_prop("Buttons to hold (default [left])"),
+                "duration_ms": int_prop("Drag duration (default 500)", 1, 60000)
+            }),
+            &["x1", "y1", "x2", "y2"],
+        ),
         tool(
             "power_button_press",
             "Press the target's power button with the actuator and hold it for duration_s seconds.",

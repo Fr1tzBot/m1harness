@@ -79,6 +79,17 @@ static void handle(uint8_t b) {
         else if (b == 0x04) {
             packet_size = 5;
         }
+        //Type 0x08 - Absolute Mouse is a 9-byte packet with bytes:
+        //0 - Sync
+        //1 - Type
+        //2 - Buttons
+        //3-4 - X as a little-endian u16 (0-32767)
+        //5-6 - Y as a little-endian u16 (0-32767)
+        //7 - Wheel as an i8
+        //8 - Checksum
+        else if (b == 0x08) {
+            packet_size = 9;
+        }
 
         //Reset on invalid TYPE
         else reset();
@@ -100,6 +111,7 @@ static void handle(uint8_t b) {
             switch (buf[1]) {
               case 0x01:
               case 0x02:
+              case 0x08:
                   //Write data to USB
                   Serial.write(buf, packet_size);
                   break;

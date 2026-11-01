@@ -37,10 +37,12 @@ AccelStepper stepper(
         IN4_PIN);
 static unsigned long release_time = 0;
 static uint8_t hold_s_cache = 0;
+static bool await_arrival = false;   //PRESS/SCAN sent, release timer starts once we reach position
+static bool release_pending = false; //release timer armed
 static bool is_zeroing = false;
 
 ///Move to a given position (decoded from a VALID serial code)
-///And arm a release timer if hold_ms > 0 for PRESS and SCAN actions
+///PRESS and SCAN always release after hold_s seconds (0 = release as soon as we arrive)
 static void move_to(uint8_t action, uint8_t hold_s) {
     //Set Speed:
     if (action == ACTION_ZERO) {
@@ -65,8 +67,8 @@ static void move_to(uint8_t action, uint8_t hold_s) {
             break;
     }
 
-    if (hold_s > 0)
-        hold_s_cache = hold_s;
+    hold_s_cache = hold_s;
+    await_arrival = true;
 }
 
 void decode_serial(const uint8_t *buf) {
@@ -74,7 +76,7 @@ void decode_serial(const uint8_t *buf) {
     uint8_t action = buf[2];
     if (action != ACTION_ZERO && action != ACTION_PRESS &&
         action != ACTION_RELEASE && action != ACTION_SCAN) return;
-    release_time = 0;
+    await_arrival = release_pending = false;
     hold_s_cache = 0;
     move_to(action, buf[3]);
 }
@@ -92,18 +94,20 @@ void stepper_loop() {
             is_zeroing = false;
             move_to(ACTION_RELEASE, 0);
         } else if (stepper.distanceToGo() == 0) {
+            //Intentional hard stop: halts HID relaying too, so nothing keeps driving the
+            //machine unattended with an uncalibrated actuator that could cause damage
             stepper.disableOutputs();
             exit(1);
         }
     }
 
-    if (hold_s_cache > 0 && stepper.distanceToGo() == 0) {
+    if (await_arrival && stepper.distanceToGo() == 0) {
         release_time = millis() + ((unsigned long)hold_s_cache*1000);
-        hold_s_cache = 0;
-    } else if (release_time != 0 && (long)(millis() - release_time) >= 0) {
-        release_time = 0;
+        await_arrival = false;
+        release_pending = true;
+    } else if (release_pending && (long)(millis() - release_time) >= 0) {
+        release_pending = false;
         move_to(ACTION_RELEASE, 0);
     }
     stepper.run();
 }
-
