@@ -9,10 +9,12 @@
 #define IN4_PIN 11
 
 //Position (Steps)
+//Press/scan/home positions come from the host in every packet (src/actuator.rs), so they can be tuned without reflashing.
 #define STEPS_PER_REVOLUTION 2048
-#define PRESSED_POSITION -1100
-#define HOME_POSITION -800
-#define SCAN_POSITION -1070
+#define DEFAULT_HOME_POSITION -800 //only used after the power-on zero, before any packet arrives
+//Safe travel range: packets with positions outside it are ignored. Must match POSITION_MIN/MAX in src/actuator.rs
+#define POSITION_MIN -1400
+#define POSITION_MAX 0
 
 //Speed (Steps/Second)
 #define ZERO_MAX_SPEED 69 //Yes really
@@ -40,10 +42,11 @@ static uint8_t hold_s_cache = 0;
 static bool await_arrival = false;   //PRESS/SCAN sent, release timer starts once we reach position
 static bool release_pending = false; //release timer armed
 static bool is_zeroing = false;
+static long home_position = DEFAULT_HOME_POSITION; //where RELEASE (and the end of a PRESS/SCAN) goes
 
-///Move to a given position (decoded from a VALID serial code)
-///PRESS and SCAN always release after hold_s seconds (0 = release as soon as we arrive)
-static void move_to(uint8_t action, uint8_t hold_s) {
+///Run an action (decoded from a VALID serial code)
+///PRESS and SCAN move to target and always release to home_position after hold_s seconds (0 = release as soon as we arrive)
+static void move_to(uint8_t action, uint8_t hold_s, long target) {
     //Set Speed:
     if (action == ACTION_ZERO) {
         stepper.setMaxSpeed(ZERO_MAX_SPEED);
@@ -57,14 +60,12 @@ static void move_to(uint8_t action, uint8_t hold_s) {
             is_zeroing = true;
             return;
         case ACTION_PRESS:
-            stepper.moveTo(PRESSED_POSITION);
+        case ACTION_SCAN:
+            stepper.moveTo(target);
             break;
         case ACTION_RELEASE:
-            stepper.moveTo(HOME_POSITION);
+            stepper.moveTo(home_position);
             return;
-        case ACTION_SCAN:
-            stepper.moveTo(SCAN_POSITION);
-            break;
     }
 
     hold_s_cache = hold_s;
@@ -76,15 +77,20 @@ void decode_serial(const uint8_t *buf) {
     uint8_t action = buf[2];
     if (action != ACTION_ZERO && action != ACTION_PRESS &&
         action != ACTION_RELEASE && action != ACTION_SCAN) return;
+    //Payload: [action, hold_s, target lo, target hi, home lo, home hi], positions are little-endian int16
+    int16_t target = (int16_t)(buf[4] | ((uint16_t)buf[5] << 8));
+    int16_t home   = (int16_t)(buf[6] | ((uint16_t)buf[7] << 8));
+    if (target < POSITION_MIN || target > POSITION_MAX || home < POSITION_MIN || home > POSITION_MAX) return;
     await_arrival = release_pending = false;
     hold_s_cache = 0;
-    move_to(action, buf[3]);
+    home_position = home;
+    move_to(action, buf[3], target);
 }
 
 void stepper_setup() {
     pinMode(ZERO_SWITCH_PIN, INPUT_PULLUP);
     stepper.setAcceleration(MAX_ACCEL);
-    move_to(ACTION_ZERO, 0);
+    move_to(ACTION_ZERO, 0, 0);
 }
 
 void stepper_loop() {
@@ -92,7 +98,7 @@ void stepper_loop() {
         if (!digitalRead(ZERO_SWITCH_PIN)) {
             stepper.setCurrentPosition(0);
             is_zeroing = false;
-            move_to(ACTION_RELEASE, 0);
+            move_to(ACTION_RELEASE, 0, 0);
         } else if (stepper.distanceToGo() == 0) {
             //Intentional hard stop: halts HID relaying too, so nothing keeps driving the
             //machine unattended with an uncalibrated actuator that could cause damage
@@ -107,7 +113,7 @@ void stepper_loop() {
         release_pending = true;
     } else if (release_pending && (long)(millis() - release_time) >= 0) {
         release_pending = false;
-        move_to(ACTION_RELEASE, 0);
+        move_to(ACTION_RELEASE, 0, 0);
     }
     stepper.run();
 }

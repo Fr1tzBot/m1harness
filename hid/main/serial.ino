@@ -70,14 +70,16 @@ static void handle(uint8_t b) {
         else if (b == 0x02) {
             packet_size = 7;
         }
-        //Type 0x04 - Actuator is a 5-byte packet with bytes:
+        //Type 0x04 - Actuator is a 9-byte packet with bytes:
         //0 - Sync
         //1 - Type
         //2 - Action (Zero, Press, Release, Scan)
         //3 - Duration as a u8
-        //4 - Checksum
+        //4-5 - Target position as a little-endian int16 (Press/Scan)
+        //6-7 - Home position as a little-endian int16 (where Release/Zero and the end of Press/Scan go)
+        //8 - Checksum
         else if (b == 0x04) {
-            packet_size = 5;
+            packet_size = 9;
         }
         //Type 0x08 - Absolute Mouse is a 9-byte packet with bytes:
         //0 - Sync
