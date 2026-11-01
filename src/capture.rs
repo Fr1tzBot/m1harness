@@ -5,6 +5,8 @@ use nokhwa::{
     Camera,
 };
 
+const FLUSH_FRAMES: usize = 4; //V4L2 default buffer queue depth
+
 pub struct CaptureController {
     camera: Camera
 }
@@ -25,6 +27,10 @@ impl CaptureController {
     }
 
     pub fn capture(&mut self, path: &str) -> Result<(), Box<dyn std::error::Error>> {
+        //The driver queues frames while we're idle, so drain the stale ones before grabbing a fresh frame
+        for _ in 0..FLUSH_FRAMES {
+            self.camera.frame()?;
+        }
         let frame = self.camera.frame()?;
         let img = frame.decode_image::<RgbFormat>()?;
         img.save(path)?;
