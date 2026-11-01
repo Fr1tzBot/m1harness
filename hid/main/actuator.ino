@@ -43,6 +43,7 @@ static bool await_arrival = false;   //PRESS/SCAN sent, release timer starts onc
 static bool release_pending = false; //release timer armed
 static bool is_zeroing = false;
 static long home_position = DEFAULT_HOME_POSITION; //where RELEASE (and the end of a PRESS/SCAN) goes
+static bool outputs_on = true;       //coils energized (AccelStepper enables them on construction)
 
 ///Run an action (decoded from a VALID serial code)
 ///PRESS and SCAN move to target and always release to home_position after hold_s seconds (0 = release as soon as we arrive)
@@ -53,6 +54,8 @@ static void move_to(uint8_t action, uint8_t hold_s, long target) {
     } else {
         stepper.setMaxSpeed(RUN_MAX_SPEED);
     }
+    stepper.enableOutputs();
+    outputs_on = true;
 
     switch (action) {
         case ACTION_ZERO:
@@ -116,4 +119,11 @@ void stepper_loop() {
         move_to(ACTION_RELEASE, 0, 0);
     }
     stepper.run();
+
+    //Cut coil current at rest: idle holding current is what heats the motor and costs torque,
+    //and the gearbox holds position unpowered. Coils stay on through moves, zeroing and press/scan holds.
+    if (outputs_on && !is_zeroing && !await_arrival && !release_pending && stepper.distanceToGo() == 0) {
+        stepper.disableOutputs();
+        outputs_on = false;
+    }
 }
