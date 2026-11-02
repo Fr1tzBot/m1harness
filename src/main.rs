@@ -9,7 +9,7 @@ mod util;
 
 use std::error::Error;
 
-use crate::actuator::scan_fingerprint;
+use crate::actuator::{rezero, scan_fingerprint};
 use crate::hid::{mouse_move_absolute, mouse_move_relative, press_key, tap_key, type_text};
 use crate::serial::SerialController;
 use crate::capture::CaptureController;
@@ -42,11 +42,12 @@ fn main() -> Result<(), Box<dyn Error>>{
 
     //Mouse Functionality:
     // mouse_move_relative(&mut serial, 100, 100, 0, &[])?;
-    mouse_move_absolute(&mut serial, 50000, 50000, 0, &[])?;
+    // mouse_move_absolute(&mut serial, 50000, 50000, 0, &[])?;
 
     //Macos Screen Capture:
     // ssh_exec(Host::Macos, "screencapture temp.png")?;
 
+    rezero(&mut serial)?;
 
     Ok(())
 }

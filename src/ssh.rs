@@ -8,8 +8,10 @@ use ssh2::Session;
 
 const ADDRESS_LINUX: &str = "192.168.1.85:22";
 const ADDRESS_MACOS: &str = "192.168.1.21:22";
-const USERNAME: &str = "fritz";
+const USERNAME: &str = "agent"; //harness automation account on both OSes
 const PRIVKEY_PATH: &str = "/home/fritz/.ssh/id_ed25519";
+//Fallback when the key isn't authorized (macOS agent), never logged or committed
+const PASSWORD_PATH: &str = "/home/fritz/.config/m1harness/agent-password";
 const SSH_TIMEOUT: u32 = 10000;
 
 //Collection of ssh-controlling functions
@@ -29,7 +31,11 @@ fn new_session(host: Host) -> Result<Session> {
     sesh.set_timeout(SSH_TIMEOUT);
     sesh.set_tcp_stream(tcp);
     sesh.handshake()?;
-    sesh.userauth_pubkey_file(USERNAME, None, Path::new(PRIVKEY_PATH), None)?;
+    //Key first; fall back to the password file if the host doesn't accept the key
+    if sesh.userauth_pubkey_file(USERNAME, None, Path::new(PRIVKEY_PATH), None).is_err() {
+        let password = std::fs::read_to_string(PASSWORD_PATH)?;
+        sesh.userauth_password(USERNAME, password.trim_end())?;
+    }
     if !sesh.authenticated() {
         return Err(Error::new(ErrorKind::InvalidData, format!("SSH Authentication Failed.")));
     }
